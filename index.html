@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>タートル坊やと森の仲間たち 〜ゆうきのTフラッグ〜</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+
+  :root {
+    --bg-dark: #14181e;
+    --win-bg: #0b101b;
+    --win-border: #f8f8f8;
+    --accent-gold: #ffd700;
+    --accent-red: #ff4757;
+    --accent-green: #2ed573;
+    --accent-blue: #1e90ff;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-dark);
+    color: #fff;
+    font-family: 'DotGothic16', 'Courier New', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ゲームボーイ/ファミコン筐体風フレーム */
+  #console-frame {
+    width: 100%;
+    max-width: 540px;
+    background: #2b303c;
+    border: 4px solid #485063;
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), inset 0 2px 4px rgba(255,255,255,0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* ヘッダーバー */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    background: #1c2029;
+    border-radius: 8px;
+    border: 2px solid #3c4456;
+    font-size: 13px;
+  }
+
+  .game-title-badge {
+    color: var(--accent-gold);
+    font-weight: bold;
+    letter-spacing: 0.5px;
+  }
+
+  .top-controls {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mini-btn {
+    background: #333b4d;
+    color: #fff;
+    border: 2px solid #74819e;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: transform 0.05s, background 0.15s;
+  }
+  .mini-btn:hover { background: #465169; }
+  .mini-btn:active { transform: translateY(1px); }
+
+  /* スクリーンエリア */
+  #screen-wrapper {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #000;
+    border: 4px solid #111;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: inset 0 0 12px rgba(0,0,0,0.8);
+  }
+
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* 画面シェイクアニメーション */
+  .shake {
+    animation: shakeAnim 0.25s ease-in-out;
+  }
+  @keyframes shakeAnim {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-6px, 2px); }
+    40% { transform: translate(6px, -2px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(4px, 2px); }
+  }
+
+  /* レトロウィンドウ共通 */
+  .retro-window {
+    background: var(--win-bg);
+    border: 3px solid var(--win-border);
+    border-radius: 8px;
+    box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #26334d;
+    color: #fff;
+    padding: 8px 12px;
+  }
+
+  /* ステータスバー（常時表示・フィールド用） */
+  #party-hud {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .hud-card {
+    background: #101726;
+    border: 2px solid #576574;
+    border-radius: 6px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hud-card.active-member {
+    border-color: #f8f8f8;
+  }
+  .hud-card.empty-slot {
+    opacity: 0.45;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-size: 11px;
+  }
+  .hud-name {
+    font-weight: bold;
+    color: var(--accent-gold);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bar-wrap {
+    width: 100%;
+    height: 5px;
+    background: #2f3542;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-hp { height: 100%; background: var(--accent-green); transition: width 0.2s; }
+  .bar-mp { height: 100%; background: var(--accent-blue); transition: width 0.2s; }
+
+  /* メッセージ＆コマンドエリア */
+  #lower-panel {
+    min-height: 118px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  #message-text {
+    min-height: 44px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* コマンドグリッド */
+  .cmd-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .cmd-grid.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .cmd-btn {
+    background: #162035;
+    color: #fff;
+    border: 2px solid #8395a7;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cmd-btn:hover, .cmd-btn.selected {
+    background: #273c63;
+    border-color: var(--accent-gold);
+    color: var(--accent-gold);
+  }
+  .cmd-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* バーチャルコントローラー（スマホ・マウス操作用） */
+  #virtual-pad {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 14px;
+    background: #222630;
+    border-radius: 12px;
+    border: 2px solid #3c4456;
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(3, 38px);
+    gap: 3px;
+  }
+
+  .dpad-btn {
+    background: #15181e;
+    color: #dfe4ea;
+    border: 2px solid #57606f;
+    border-radius: 6px;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #0a0c0f;
+  }
+  .dpad-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #0a0c0f;
+    background: #2f3542;
+  }
+
+  .action-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+  }
+
+  .ab-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .round-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 3px solid #f1f2f6;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 16px;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .round-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.6);
+  }
+  .btn-a { background: #e84118; }
+  .btn-b { background: #0097e6; }
+
+  .sys-row {
+    display: flex;
+    gap: 8px;
+  }
+  .pill-btn {
+    background: #353b48;
+    color: #dcdde1;
+    border: 2px solid #718093;
+    border-radius: 12px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .pill-btn:active { background: #485460; }
+
+  /* モーダル（ふっかつのじゅもん / ステータス確認） */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal-box {
+    width: 100%;
+    max-width: 440px;
+    background: var(--win-bg);
+    border: 3px solid #fff;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+  .modal-box h3 {
+    margin: 0;
+    color: var(--accent-gold);
+    font-size: 16px;
+    border-bottom: 2px dashed #576574;
+    padding-bottom: 6px;
+  }
+  .modal-box textarea {
+    width: 100%;
+    height: 90px;
+    background: #05080f;
+    color: #2ed573;
+    border: 2px solid #576574;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: monospace;
+    font-size: 12px;
+    resize: none;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .status-detail-card {
+    border: 2px solid #485460;
+    border-radius: 6px;
+    padding: 8px;
+    background: #111827;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<div id="console-frame">
+  <!-- トップヘッダー -->
+  <div class="top-bar">
+    <span class="game-title-badge">🐢 タートル坊やRPG</span>
+    <div class="top-controls">
+      <button class="mini-btn" id="btn-sound" onclick="toggleSound()">🔊 BGM:ON</button>
+      <button class="mini-btn" onclick="openStatusModal()">つよさ</button>
+      <button class="mini-btn" onclick="openMenuModal()">きろく</button>
+    </div>
+  </div>
+
+  <!-- ゲーム画面キャンバス -->
+  <div id="screen-wrapper">
+    <canvas id="gameCanvas" width="320" height="240"></canvas>
+  </div>
+
+  <!-- パーティHUD -->
+  <div id="party-hud"></div>
+
+  <!-- メッセージ＆コマンドウィンドウ -->
+  <div id="lower-panel" class="retro-window">
+    <div id="message-text">タイトル画面：[A]または[Enter]でスタート！</div>
+    <div id="command-area"></div>
+  </div>
+
+  <!-- バーチャルパッド -->
+  <div id="virtual-pad">
+    <div class="dpad">
+      <div></div>
+      <button class="dpad-btn" onpointerdown="handleDir('UP')">▲</button>
+      <div></div>
+      <button class="dpad-btn" onpointerdown="handleDir('LEFT')">◀</button>
+      <div style="background:#1c2029; border-radius:4px;"></div>
+      <button class="dpad-btn" onpointerdown="handleDir('RIGHT')">▶</button>
+      <div></div>
+      <button class="dpad-btn" onpointerdown="handleDir('DOWN')">▼</button>
+      <div></div>
+    </div>
+
+    <div class="action-btns">
+      <div class="sys-row">
+        <button class="pill-btn" onclick="saveGame()">セーブ</button>
+        <button class="pill-btn" onclick="loadGame()">ロード</button>
+        <button class="pill-btn" onclick="openSpellModal()">じゅもん</button>
+      </div>
+      <div class="ab-row">
+        <button class="round-btn btn-b" onpointerdown="handleCancel()">B</button>
+        <button class="round-btn btn-a" onpointerdown="handleConfirm()">A</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ステータス詳細モーダル -->
+<div id="status-modal" class="modal-overlay">
+  <div class="modal-box">
+    <h3>★ なかまの つよさ と もちもの</h3>
+    <div id="status-modal-content"></div>
+    <div class="modal-actions">
+      <button class="mini-btn" onclick="closeModals()">とじる</button>
+    </div>
+  </div>
+</div>
+
+<!-- セーブ/ロード/ふっかつのじゅもんモーダル -->
+<div id="spell-modal" class="modal-overlay">
+  <div class="modal-box">
+    <h3>📜 ぼうけんのしょ ＆ ふっかつのじゅもん</h3>
+    <p style="font-size:12px; margin:0; color:#dcdde1;">
+      ブラウザにセーブするほか、下の「ふっかつのじゅもん」をコピーして保存・復元できます。
+    </p>
+    <div class="modal-actions" style="justify-content:flex-start;">
+      <button class="mini-btn" onclick="saveGame(); refreshSpellText();">💾 ぼうけんのしょにきろく</button>
+      <button class="mini-btn" onclick="loadGame(); closeModals();">📂 つづきからよみこむ</button>
+      <button class="mini-btn" style="border-color:#ff4757;" onclick="resetConfirm()">🔄 はじめから</button>
+    </div>
+    <textarea id="spell-textarea" placeholder="ここに ふっかつのじゅもん が表示されます"></textarea>
+    <div id="spell-feedback" style="font-size:12px; color:#ffd700; min-height:16px;"></div>
+    <div class="modal-actions">
+      <button class="mini-btn" onclick="copySpell()">📋 コピーする</button>
+      <button class="mini-btn" onclick="importSpell()">✨ じゅもんをよみこむ</button>
+      <button class="mini-btn" onclick="closeModals()">とじる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. Web Audio API レトロチップチューン音源エンジン
+ * ============================================================================
+ */
+class RetroAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.bgmTimer = null;
+    this.currentTrack = null;
+    this.step = 0;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted) {
+      this.stopBGM();
+    } else if (this.currentTrack) {
+      const track = this.currentTrack;
+      this.currentTrack = null;
+      this.playBGM(track);
+    }
+    return !this.muted;
+  }
+
+  playTone(freq, duration, type = 'square', volume = 0.08, delay = 0) {
+    if (this.muted) return;
+    this.init();
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  // 効果音集
+  seCursor() { this.playTone(880, 0.05, 'square', 0.05); }
+  seConfirm() {
+    this.playTone(587.33, 0.06, 'square', 0.07, 0);
+    this.playTone(880, 0.12, 'square', 0.07, 0.06);
+  }
+  seCancel() {
+    this.playTone(440, 0.06, 'square', 0.06, 0);
+    this.playTone(330, 0.1, 'square', 0.06, 0.06);
+  }
+  seAttack() {
+    this.playTone(220, 0.05, 'sawtooth', 0.1, 0);
+    this.playTone(110, 0.12, 'sawtooth', 0.12, 0.04);
+  }
+  seDamage() {
+    this.playTone(150, 0.08, 'sawtooth', 0.12, 0);
+    this.playTone(95, 0.15, 'square', 0.12, 0.06);
+  }
+  seHeal() {
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((n, i) => this.playTone(n, 0.1, 'triangle', 0.09, i * 0.07));
+  }
+  seLevelUp() {
+    const notes = [523.25, 523.25, 523.25, 659.25, 587.33, 659.25, 783.99];
+    const times = [0, 0.1, 0.2, 0.32, 0.46, 0.58, 0.72];
+    notes.forEach((n, i) => this.playTone(n, 0.14, 'square', 0.08, times[i]));
+  }
+  seEncounter() {
+    for (let i = 0; i < 6; i++) {
+      this.playTone(200 + i * 90, 0.05, 'sawtooth', 0.08, i * 0.04);
+    }
+  }
+
+  // チップチューンBGMシーケンサー
+  playBGM(track) {
+    if (this.currentTrack === track) return;
+    this.stopBGM();
+    this.currentTrack = track;
+    if (this.muted) return;
+
+    const tracks = {
+      title: {
+        tempo: 220,
+        notes: [
+          523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33,
+          523.25, 587.33, 659.25, 783.99, 659.25, 0, 523.25, 0
+        ]
+      },
+      field: {
+        tempo: 240,
+        notes: [
+          392.00, 523.25, 659.25, 523.25, 587.33, 659.25, 587.33, 493.88,
+          523.25, 440.00, 392.00, 440.00, 523.25, 587.33, 523.25, 0,
+          659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 523.25, 587.33,
+          659.25, 523.25, 587.33, 493.88, 523.25, 0, 523.25, 0
+        ]
+      },
+      battle: {
+        tempo: 150,
+        notes: [
+          329.63, 329.63, 392.00, 329.63, 440.00, 392.00, 349.23, 329.63,
+          293.66, 293.66, 349.23, 293.66, 392.00, 349.23, 329.63, 293.66,
+          493.88, 523.25, 587.33, 523.25, 493.88, 440.00, 392.00, 440.00,
+          493.88, 392.00, 329.63, 293.66, 329.63, 0, 329.63, 0
+        ]
+      },
+      victory: {
+        tempo: 170,
+        notes: [
+          523.25, 659.25, 783.99, 1046.50, 0, 783.99, 1046.50, 0
+        ],
+        once: true
+      }
+    };
+
+    const data = tracks[track];
+    if (!data) return;
+    this.step = 0;
+
+    this.bgmTimer = setInterval(() => {
+      if (this.muted) return;
+      const freq = data.notes[this.step];
+      if (freq > 0) {
+        this.playTone(freq, (data.tempo / 1000) * 0.85, track === 'battle' ? 'square' : 'triangle', 0.045);
+      }
+      this.step++;
+      if (this.step >= data.notes.length) {
+        if (data.once) {
+          this.stopBGM();
+        } else {
+          this.step = 0;
+        }
+      }
+    }, data.tempo);
+  }
+
+  stopBGM() {
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+}
+
+const audio = new RetroAudio();
+
+function toggleSound() {
+  const isOn = audio.toggleMute();
+  document.getElementById('btn-sound').textContent = isOn ? '🔊 BGM:ON' : '🔇 BGM:OFF';
+}
+
+/**
+ * ============================================================================
+ * 2. 16x16 ピクセルアート描画エンジン
+ * ============================================================================
+ */
+const PALETTE = {
+  '.': null,
+  'K': '#111111', // 黒輪郭
+  'W': '#ffffff', // 白
+  'Y': '#ffd32a', // タートル坊や肌（黄色）
+  'y': '#ffa801', // 濃い黄色（影）
+  'R': '#ff3f34', // 赤（オーバーオール・帽子・旗）
+  'r': '#c23616', // 濃い赤
+  'G': '#2ed573', // 緑（甲羅・草）
+  'g': '#1e8449', // 濃い緑（木・甲羅の模様）
+  'B': '#8c6239', // 茶色（クマ・木幹・土）
+  'b': '#5c3c1e', // 濃い茶色
+  'O': '#ff9f43', // オレンジ（キツネ・リス）
+  'P': '#ff9ff3', // ピンク（ほっぺ・花）
+  'S': '#54a0ff', // 水色（泉・小鳥）
+  's': '#2e86de', // 濃い青
+  'M': '#a29bfe', // 紫（おばけ）
+  'm': '#6c5ce7', // 濃い紫
+  'D': '#dcdde1', // 薄いグレー（ウサギ・石）
+  'd': '#7f8fa6', // グレー（岩・カラス）
+  'T': '#f5cd79', // ベージュ（フクロウ・小鹿）
+};
+
+// 16x16 ドット絵スプライト定義
+const SPRITES = {
+  // 主人公：タートル坊や（白赤キャップ、黄色い顔、赤いTオーバーオール、緑の甲羅）
+  turtle: [
+    "....RRRRWW......",
+    "...RRRRRWWW.....",
+    "..RRRRRRRRWWK...",
+    "..KYYYYYYYYKK...",
+    ".KYYYYYYYYYYK...",
+    ".KYKYYYYYKYYK...",
+    ".KPPYYYYYPPYK...",
+    "..KYYYYYYYYK....",
+    ".gKRRRRRRRRKg...",
+    "gGKRRWWWRRKGg...",
+    "gGKRRRWRRRKGg...",
+    ".gKRRRWRRRKg....",
+    "..KRRRRRRRRK....",
+    "..KRRK..KRRK....",
+    ".KYYYK..KYYYK...",
+    ".KKKKK..KKKKK..."
+  ],
+  // ウサギ（白ウサギ・長い耳）
+  rabbit: [
+    "...KK....KK.....",
+    "..KWWK..KWWK....",
+    "..KWPK..KWPK....",
+    "..KWWK..KWWK....",
+    "..KWWKKKKWWK....",
+    ".KWWWWWWWWWWK...",
+    ".KWKWWWWWWKWK...",
+    ".KPPWWWWWWPPK...",
+    "..KWWWWWWWWK....",
+    "...KPPPPPPK.....",
+    "..KWWWWWWWWK....",
+    ".KWWWWWWWWWWK...",
+    "..KWWWWWWWWK....",
+    "...KWWK.KWWK....",
+    "..KWWWK.KWWWK...",
+    "..KKKKK.KKKKK..."
+  ],
+  // クマ（力持ちの茶クマ）
+  bear: [
+    "..KK......KK....",
+    ".KBBK....KBBK...",
+    ".KBTBKKKKBTBK...",
+    ".KBBBBBBBBBBK...",
+    "KBBBBBBBBBBBBK..",
+    "KBBKBBBBBBKBBK..",
+    "KBBBBTTTTBBBBK..",
+    "KBBBBTKKTBBBBK..",
+    ".KBBBBTTBBBBK...",
+    "..KKKKKKKKKK....",
+    ".KggggggggggK...",
+    "KBBBBggggBBBBK..",
+    "KBBBBggggBBBBK..",
+    ".KBBBBBBBBBBK...",
+    "..KBBBK.KBBBK...",
+    "..KKKKK.KKKKK..."
+  ],
+  // フクロウ（知恵袋）
+  owl: [
+    "................",
+    "..KK......KK....",
+    ".KBTBKKKKBTBK...",
+    ".KBBBBBBBBBBK...",
+    "KBBWWKBBKWWBBK..",
+    "KBBWKKBBKKWBBK..",
+    "KBBBBTYYTBBBBK..",
+    "KBBTTTTTTTTBBK..",
+    "KBTTBTTTTBTTBK..",
+    "KBTTTTTTTTTTBK..",
+    ".KBTTBTTBTTBK...",
+    ".KBBBBBBBBBBK...",
+    "..KBBBBBBBBK....",
+    "...KYYK.KYYK....",
+    "...KKKK.KKKK....",
+    "................"
+  ],
+  // いたずらカラス（敵）
+  crow: [
+    "................",
+    ".....KKKKK......",
+    "....KddddKK.....",
+    "...KdWddKYYK....",
+    "..KddKddKYYYK...",
+    ".KddddddKKKK....",
+    "KKddddddddKK....",
+    "KddddddddddKK...",
+    ".KKddddddddddK..",
+    "...KddddddddK...",
+    "....KddddddK....",
+    ".....KddddK.....",
+    ".....KY..YK.....",
+    "....KYY..YYK....",
+    "................",
+    "................"
+  ],
+  // モヤモヤおばけ（敵）
+  ghost: [
+    ".....KKKKKK.....",
+    "...KKMMMMMMKK...",
+    "..KMMMMMMMMMMK..",
+    ".KMMMMMMMMMMMMK.",
+    ".KMMWWKMMKWWMMK.",
+    ".KMMWKKMMKKWMMK.",
+    ".KMMMMMMMMMMMMK.",
+    "KMMMMMKKKKMMMMMK",
+    "KMMMMKRRRRKMMMMK",
+    "KMMMMMKKKKMMMMMK",
+    "KMMMMMMMMMMMMMMK",
+    ".KMMMMMMMMMMMMK.",
+    ".KMMKMMKKMMKMMK.",
+    "..KK.KK..KK.KK..",
+    "................",
+    "................"
+  ],
+  // ボス：カラス大王
+  boss_crow: [
+    "....Y..Y..Y.....",
+    "...KYYYYYYYK....",
+    "...KKKKKKKKK....",
+    "..KddddddddKK...",
+    ".KddRddddKYYYK..",
+    ".KdddddddKYYYYK.",
+    "KKdddddddKKKKK..",
+    "KddddddddddddKK.",
+    "KddddRRRRdddddk.",
+    "KdddRRRRRRddddK.",
+    ".KdddddddddddK..",
+    ".KdddddddddddK..",
+    "..Kdddddddddk...",
+    "...KYYK..KYYK...",
+    "..KYYYK..KYYYK..",
+    "..KKKKK..KKKKK.."
+  ],
+  // 木（障害物）
+  tree: [
+    "....GGGGGGGG....",
+    "..GGGGgGGGGgGG..",
+    ".GGGGGGGGGGGGGG.",
+    "GGGGgGGGGGGgGGGG",
+    "GGGGGGGGGGGGGGGG",
+    "gGGGGGGGGGGGGGGg",
+    ".gGGGGgGGGGgGGg.",
+    "..ggGGGGGGGGgg..",
+    "....KKKKKKKK....",
+    ".....KBBBBK.....",
+    ".....KBbBBK.....",
+    ".....KBBBBK.....",
+    ".....KBbBBK.....",
+    "....KBBBBBBK....",
+    "...gKKKKKKKKg...",
+    "................"
+  ],
+  // 花畑（エンカウント草むら）
+  flower: [
+    "................",
+    "..PP........WW..",
+    ".PYYP..GG..WYYW.",
+    "..PP..GggG..WW..",
+    "......GggG......",
+    "..GG........PP..",
+    ".GggG..WW..PYYP.",
+    "..GG..WYYW..PP..",
+    ".......WW.......",
+    "..WW........GG..",
+    ".WYYW..PP..GggG.",
+    "..WW..PYYP..GG..",
+    ".......PP.......",
+    "................",
+    "................",
+    "................"
+  ],
+  // 回復の泉
+  fountain: [
+    "....DDDDDDDD....",
+    "..DDSSSSSSSSDD..",
+    ".DSSSSWWWWSSSSD.",
+    "DSSSWWSSSSWWSSSD",
+    "DSSWSSSSSSSSWSSD",
+    "DSSWSSWWWWSSWSSD",
+    "DSSWSSWSSWSSWSSD",
+    "DSSWSSWWWWSSWSSD",
+    "DSSWSSSSSSSSWSSD",
+    "DSSSWWSSSSWWSSSD",
+    ".DSSSSWWWWSSSSD.",
+    "..DDSSSSSSSSDD..",
+    "...DDDDDDDDDD...",
+    "................",
+    "................",
+    "................"
+  ],
+  // 宝箱（閉）
+  chest_closed: [
+    "................",
+    "................",
+    "..KKKKKKKKKKKK..",
+    ".KBBBBBBBBBBBBK.",
+    ".KBYYYYYYYYYYBK.",
+    ".KBBBBBBBBBBBBK.",
+    "KKKKKKKKKKKKKKKK",
+    "KBBBBBBYYBBBBBBK",
+    "KBBBBBKYYKBBBBBK",
+    "KBBBBBBKKBBBBBBK",
+    "KBBBBBBBBBBBBBBK",
+    "KBBBBBBBBBBBBBBK",
+    ".KKKKKKKKKKKKKK.",
+    "................",
+    "................",
+    "................"
+  ],
+  // 宝箱（開）
+  chest_open: [
+    "................",
+    "..KKKKKKKKKKKK..",
+    ".KbbbbbbbbbbbbK.",
+    ".KbbbbbbbbbbbbK.",
+    "KKKKKKKKKKKKKKKK",
+    "K..............K",
+    "K..............K",
+    "KKKKKKKKKKKKKKKK",
+    "KBBBBBBYYBBBBBBK",
+    "KBBBBBBBBBBBBBBK",
+    "KBBBBBBBBBBBBBBK",
+    "KBBBBBBBBBBBBBBK",
+    ".KKKKKKKKKKKKKK.",
+    "................",
+    "................",
+    "................"
+  ],
+  // ゆうきのTフラッグ（聖地のシンボル）
+  flag: [
+    "....KK..........",
+    "...KYYK.........",
+    "....KKRRRRRRRR..",
+    "....KKRRWWWRRR..",
+    "....KKRRRWRRRR..",
+    "....KKRRRWRRRR..",
+    "....KKRRRRRRRR..",
+    "....KK..........",
+    "....KK..........",
+    "....KK..........",
+    "....KK..........",
+    "....KK..........",
+    "...dddd.........",
+    "..dddddd........",
+    ".dddddddd.......",
+    "................"
+  ]
+};
+
+// スプライト描画関数
+function drawSprite(ctx, spriteKey, dx, dy, scale = 1, flashWhite = false) {
+  const rows = SPRITES[spriteKey];
+  if (!rows) return;
+  for (let y = 0; y < 16; y++) {
+    const row = rows[y];
+    for (let x = 0; x < 16; x++) {
+      const ch = row[x];
+      const color = PALETTE[ch];
+      if (color) {
+        ctx.fillStyle = flashWhite ? '#ffffff' : color;
+        ctx.fillRect(dx + x * scale, dy + y * scale, scale, scale);
+      }
+    }
+  }
+}
+
+/**
+ * ============================================================================
+ * 3. ゲームデータ＆ワールド定義
+ * ============================================================================
+ */
+const TILE_SIZE = 16;
+const VIEW_COLS = 20; // 320 / 16
+const VIEW_ROWS = 15; // 240 / 16
+
+// 0:草原, 1:森の木(壁), 2:花畑(エンカウント), 3:小道, 4:回復の泉, 5:岩山(壁)
+const MAP_COLS = 28;
+const MAP_ROWS = 24;
+const WORLD_MAP = [
+  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],
+  [5,1,1,1,1,1,1,1,1,1,1,5,5,5,5,5,1,1,1,1,1,1,1,1,1,1,1,5],
+  [5,1,0,0,0,2,2,0,0,0,1,5,0,0,0,5,1,0,2,2,0,0,0,0,0,0,1,5],
+  [5,1,0,3,3,3,3,3,0,0,1,5,0,3,0,5,1,0,2,2,0,1,1,0,0,0,1,5],
+  [5,1,0,3,0,0,0,3,0,0,0,0,0,3,0,0,0,0,0,0,0,1,0,0,2,0,1,5],
+  [5,1,0,3,0,4,0,3,2,2,1,1,0,3,0,1,1,2,2,0,0,0,0,2,2,0,1,5],
+  [5,1,0,3,0,0,0,3,2,2,1,1,0,3,0,1,1,2,2,0,1,1,0,0,0,0,1,5],
+  [5,1,0,3,3,3,3,3,0,0,0,0,0,3,0,0,0,0,0,0,1,0,0,0,0,0,1,5],
+  [5,1,1,1,0,3,0,1,1,1,0,0,3,3,3,0,0,1,1,1,1,0,2,2,0,0,1,5],
+  [5,1,2,2,0,3,0,0,0,1,0,0,3,0,3,0,0,1,0,0,0,0,2,2,0,0,1,5],
+  [5,1,2,2,0,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,0,0,0,0,0,1,5],
+  [5,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,3,0,1,1,1,0,1,5],
+  [5,1,0,1,1,0,2,2,0,1,0,4,0,0,0,4,0,1,0,0,3,0,1,0,0,0,1,5],
+  [5,1,0,1,0,0,2,2,0,0,0,0,0,2,2,0,0,0,0,0,3,0,1,0,2,0,1,5],
+  [5,1,0,0,0,0,0,0,0,1,1,0,2,2,2,2,0,1,1,0,3,0,0,0,2,0,1,5],
+  [5,1,0,2,2,0,1,1,0,1,1,0,0,3,3,0,0,1,1,0,3,3,3,3,0,0,1,5],
+  [5,1,0,2,2,0,1,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,3,0,0,1,5],
+  [5,1,0,0,0,0,0,0,2,2,0,0,0,3,3,0,0,2,2,0,1,1,0,3,0,0,1,5],
+  [5,1,1,1,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,0,3,0,0,1,5],
+  [5,1,0,0,0,3,0,0,2,2,0,0,0,0,0,0,0,2,2,0,3,1,0,0,0,0,1,5],
+  [5,1,0,2,2,3,0,0,0,0,0,1,1,0,0,1,1,0,0,0,3,0,0,2,2,0,1,5],
+  [5,1,0,2,2,0,0,1,1,0,0,1,0,0,0,0,1,0,0,1,1,0,0,2,2,0,1,5],
+  [5,1,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1,5],
+  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5]
+];
+
+// 仲間キャラクターマスターデータ
+const PARTY_MASTER = {
+  turtle: {
+    id: 'turtle',
+    name: 'タートル',
+    sprite: 'turtle',
+    baseHp: 28,
+    baseMp: 10,
+    baseAtk: 9,
+    baseDef: 7,
+    skill: { name: 'こうらアタック', cost: 3, power: 1.6, type: 'damage', desc: '甲羅で体当たり！1.6倍ダメージ' }
+  },
+  rabbit: {
+    id: 'rabbit',
+    name: 'ウサギ',
+    sprite: 'rabbit',
+    baseHp: 22,
+    baseMp: 14,
+    baseAtk: 6,
+    baseDef: 5,
+    skill: { name: 'いやしのダンス', cost: 4, power: 18, type: 'heal_all', desc: '仲間全員のHPを約18回復する' }
+  },
+  bear: {
+    id: 'bear',
+    name: 'クマさん',
+    sprite: 'bear',
+    baseHp: 38,
+    baseMp: 6,
+    baseAtk: 13,
+    baseDef: 8,
+    skill: { name: 'くまさんパンチ', cost: 3, power: 1.8, type: 'damage', desc: '怪力パンチ！1.8倍の強烈ダメージ' }
+  },
+  owl: {
+    id: 'owl',
+    name: 'フクロウ',
+    sprite: 'owl',
+    baseHp: 24,
+    baseMp: 18,
+    baseAtk: 8,
+    baseDef: 6,
+    skill: { name: 'ちえのトルネード', cost: 5, power: 2.0, type: 'magic', desc: '賢者の風で防御無視の大ダメージ！' }
+  }
+};
+
+// フィールド上のイベントオブジェクト（仲間NPC・宝箱・ボス・旗）
+const FIELD_ENTITIES = [
+  { id: 'npc_rabbit', type: 'npc', memberId: 'rabbit', x: 7, y: 4, sprite: 'rabbit',
+    talkBefore: 'ウサギ「ピョン！タートル坊や！\nぼくも一緒に『Tフラッグ』を掲げて戦うよ！」',
+    talkAfter: 'ウサギ「みんなが傷ついたら、ぼくの『いやしのダンス』にまかせてね！」' },
+  { id: 'npc_bear', type: 'npc', memberId: 'bear', x: 19, y: 10, sprite: 'bear',
+    talkBefore: 'クマさん「ガオーッ！森の平和を守るため、オイラの怪力を使ってくれ！」',
+    talkAfter: 'クマさん「いつでも『くまさんパンチ』で吹き飛ばしてやるぜ！」' },
+  { id: 'npc_owl', type: 'npc', memberId: 'owl', x: 6, y: 18, sprite: 'owl',
+    talkBefore: 'フクロウ「ホーホッホ。北の山頂にカラス大王がいるぞ。わしの知恵を貸そう！」',
+    talkAfter: 'フクロウ「北の山頂へ向かうのじゃ。回復の泉でしっかり休むんじゃぞ。」' },
+  { id: 'chest_1', type: 'chest', x: 2, y: 2, item: 'berry', itemName: 'もりのおいしいきのみ',
+    msg: '宝箱を開けた！『もりのおいしいきのみ』を見つけた！' },
+  { id: 'chest_2', type: 'chest', x: 25, y: 3, item: 'honey', itemName: 'とくせいハチミツ',
+    msg: '宝箱を開けた！『とくせいハチミツ（MP全快）』を見つけた！' },
+  { id: 'chest_3', type: 'chest', x: 24, y: 22, item: 'flag_badge', itemName: 'ゆうきのTバッジ',
+    msg: '宝箱を開けた！『ゆうきのTバッジ』を手に入れた！全員の攻撃力がアップした！' },
+  { id: 'boss_crow', type: 'boss', x: 13, y: 3, sprite: 'boss_crow',
+    msg: 'カラス大王「カァーッハッハ！この森の山頂はオレ様のものだ！勝負しろ！」' },
+  { id: 'goal_flag', type: 'flag', x: 13, y: 2, sprite: 'flag',
+    msg: '山頂に『ゆうきのTフラッグ』が高々とひるがえった！\n森に平和が戻ったぞ！おめでとう！！' }
+];
+
+// モンスターデータ
+const MONSTERS = [
+  { id: 'crow', name: 'いたずらカラス', sprite: 'crow', hp: 22, atk: 8, def: 3, exp: 12 },
+  { id: 'ghost', name: 'モヤモヤおばけ', sprite: 'ghost', hp: 28, atk: 10, def: 4, exp: 16 }
+];
+
+const BOSS_MONSTER = {
+  id: 'boss_crow', name: 'カラス大王', sprite: 'boss_crow', hp: 95, atk: 17, def: 7, exp: 100, isBoss: true
+};
+
+/**
+ * ============================================================================
+ * 4. ゲーム状態管理（セーブ対象ステート）
+ * ============================================================================
+ */
+let state = createInitialState();
+
+function createInitialState() {
+  return {
+    x: 4,
+    y: 4,
+    lv: 1,
+    exp: 0,
+    nextExp: 20,
+    atkBonus: 0,
+    party: [
+      makeMemberInstance('turtle', 1)
+    ],
+    items: {
+      berry: 3, // HP 25回復
+      honey: 1  // MP 全回復
+    },
+    openedChests: [],
+    bossDefeated: false,
+    gameCleared: false
+  };
+}
+
+function makeMemberInstance(memberId, lv) {
+  const m = PARTY_MASTER[memberId];
+  const maxHp = m.baseHp + (lv - 1) * 6;
+  const maxMp = m.baseMp + (lv - 1) * 3;
+  return {
+    id: m.id,
+    name: m.name,
+    sprite: m.sprite,
+    hp: maxHp,
+    maxHp: maxHp,
+    mp: maxMp,
+    maxMp: maxMp,
+    atk: m.baseAtk + (lv - 1) * 2,
+    def: m.baseDef + (lv - 1) * 2
+  };
+}
+
+// シーン・UI管理
+let scene = 'TITLE'; // 'TITLE' | 'FIELD' | 'DIALOG' | 'BATTLE'
+let dialogQueue = [];
+let dialogCallback = null;
+let battle = null; // バトル中の状態オブジェクト
+let animTick = 0;
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+/**
+ * ============================================================================
+ * 5. セーブ＆ロード＆ふっかつのじゅもん（Base64 JSON）
+ * ============================================================================
+ */
+const SAVE_KEY = 'turtle_boy_retro_rpg_save_v1';
+
+function saveGame() {
+  if (scene === 'TITLE') {
+    setMessage('ゲームを開始してからセーブしてね！');
+    return;
+  }
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    audio.seConfirm();
+    setMessage('★ ぼうけんのしょに きろくしました！');
+  } catch (e) {
+    setMessage('セーブに失敗しました…');
+  }
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      audio.seCancel();
+      setMessage('ぼうけんのしょ が 見つかりません。');
+      return false;
+    }
+    state = JSON.parse(raw);
+    scene = 'FIELD';
+    dialogQueue = [];
+    battle = null;
+    audio.seHeal();
+    audio.playBGM('field');
+    updateHUD();
+    renderFieldCommands();
+    setMessage('★ ぼうけんのしょ を よみこみました！');
+    return true;
+  } catch (e) {
+    setMessage('セーブデータの読み込みに失敗しました。');
+    return false;
+  }
+}
+
+function resetConfirm() {
+  state = createInitialState();
+  scene = 'FIELD';
+  dialogQueue = [];
+  battle = null;
+  closeModals();
+  audio.seConfirm();
+  audio.playBGM('field');
+  updateHUD();
+  renderFieldCommands();
+  setMessage('タートル坊やの 冒険が はじまった！\n森の仲間たちに 話しかけてみよう！');
+}
+
+// ふっかつのじゅもん（エンコード・デコード）
+function encodeSpell(obj) {
+  const json = JSON.stringify(obj);
+  return btoa(unescape(encodeURIComponent(json)));
+}
+
+function decodeSpell(str) {
+  const json = decodeURIComponent(escape(atob(str.trim())));
+  return JSON.parse(json);
+}
+
+function openSpellModal() {
+  audio.seCursor();
+  refreshSpellText();
+  document.getElementById('spell-feedback').textContent = '';
+  document.getElementById('spell-modal').classList.add('open');
+}
+function openMenuModal() { openSpellModal(); }
+
+function refreshSpellText() {
+  document.getElementById('spell-textarea').value = encodeSpell(state);
+}
+
+function copySpell() {
+  const ta = document.getElementById('spell-textarea');
+  ta.select();
+  document.execCommand('copy');
+  audio.seConfirm();
+  document.getElementById('spell-feedback').textContent = 'コピーしました！メモ帳などに貼り付けて保管できます。';
+}
+
+function importSpell() {
+  const ta = document.getElementById('spell-textarea');
+  try {
+    const loaded = decodeSpell(ta.value);
+    if (!loaded || !Array.isArray(loaded.party) || typeof loaded.x !== 'number') {
+      throw new Error('Invalid');
+    }
+    state = loaded;
+    scene = 'FIELD';
+    dialogQueue = [];
+    battle = null;
+    closeModals();
+    audio.seHeal();
+    audio.playBGM('field');
+    updateHUD();
+    renderFieldCommands();
+    setMessage('✨ ふっかつのじゅもん で 冒険がよみがえった！');
+  } catch (e) {
+    audio.seCancel();
+    document.getElementById('spell-feedback').textContent = 'エラー：じゅもん が まちがっています！';
+  }
+}
+
+function openStatusModal() {
+  audio.seCursor();
+  const box = document.getElementById('status-modal-content');
+  let html = `<div style="margin-bottom:8px; font-size:13px;">
+    パーティLv: <b style="color:#ffd700;">${state.lv}</b> (次のLvまで: ${state.nextExp - state.exp} EXP) /
+    攻撃ボーナス: +${state.atkBonus}
+  </div>`;
+
+  state.party.forEach(m => {
+    const sk = PARTY_MASTER[m.id].skill;
+    html += `
+      <div class="status-detail-card" style="margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; color:#ffd700; font-weight:bold;">
+          <span>${m.name}</span>
+          <span>HP ${m.hp}/${m.maxHp} | MP ${m.mp}/${m.maxMp}</span>
+        </div>
+        <div style="font-size:12px; color:#dcdde1; margin-top:2px;">
+          こうげき: ${m.atk + state.atkBonus} / まもり: ${m.def}
+        </div>
+        <div style="font-size:11px; color:#7bed9f; margin-top:2px;">
+          とくぎ【${sk.name}】(MP${sk.cost}): ${sk.desc}
+        </div>
+      </div>
+    `;
+  });
+
+  html += `
+    <div class="status-detail-card">
+      <div style="color:#ffd700; font-weight:bold; margin-bottom:4px;">🎒 もちもの</div>
+      <div style="font-size:12px;">
+        ・もりのおいしいきのみ（HP25回復）：<b>${state.items.berry}</b> こ<br>
+        ・とくせいハチミツ（MP全回復）：<b>${state.items.honey}</b> こ
+      </div>
+    </div>
+  `;
+  box.innerHTML = html;
+  document.getElementById('status-modal').classList.add('open');
+}
+
+function closeModals() {
+  document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('open'));
+}
+
+/**
+ * ============================================================================
+ * 6. UI表示ヘルパー（HUD・メッセージ・コマンドボタン）
+ * ============================================================================
+ */
+function setMessage(text) {
+  document.getElementById('message-text').textContent = text;
+}
+
+function setCommands(buttons, cols = 2) {
+  const area = document.getElementById('command-area');
+  if (!buttons || buttons.length === 0) {
+    area.innerHTML = '';
+    return;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'cmd-grid' + (cols === 3 ? ' cols-3' : '');
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'cmd-btn';
+    btn.innerHTML = `<span>▶</span><span>${b.label}</span>`;
+    if (b.disabled) btn.disabled = true;
+    btn.onclick = () => {
+      audio.seCursor();
+      b.action();
+    };
+    grid.appendChild(btn);
+  });
+  area.innerHTML = '';
+  area.appendChild(grid);
+}
+
+function updateHUD() {
+  const hud = document.getElementById('party-hud');
+  hud.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const m = state.party[i];
+    const card = document.createElement('div');
+    if (m) {
+      card.className = 'hud-card active-member';
+      const hpPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+      const mpPct = Math.max(0, Math.min(100, (m.mp / m.maxMp) * 100));
+      card.innerHTML = `
+        <div class="hud-name">${m.name}</div>
+        <div style="font-size:10px;">HP ${m.hp}/${m.maxHp}</div>
+        <div class="bar-wrap"><div class="bar-hp" style="width:${hpPct}%"></div></div>
+        <div style="font-size:10px;">MP ${m.mp}/${m.maxMp}</div>
+        <div class="bar-wrap"><div class="bar-mp" style="width:${mpPct}%"></div></div>
+      `;
+    } else {
+      card.className = 'hud-card empty-slot';
+      card.textContent = 'なかま募集中';
+    }
+    hud.appendChild(card);
+  }
+}
+
+function renderFieldCommands() {
+  setCommands([
+    { label: 'しらべる / はなす', action: () => interactFrontOrAdjacent() },
+    { label: `きのみを使う (${state.items.berry})`, disabled: state.items.berry <= 0, action: () => useFieldBerry() },
+    { label: 'つよさ・もちもの', action: () => openStatusModal() },
+    { label: 'ぼうけんのしょ', action: () => openSpellModal() }
+  ], 2);
+}
+
+function useFieldBerry() {
+  if (state.items.berry <= 0) return;
+  state.items.berry--;
+  audio.seHeal();
+  state.party.forEach(m => {
+    m.hp = Math.min(m.maxHp, m.hp + 25);
+  });
+  updateHUD();
+  renderFieldCommands();
+  setMessage('もりのおいしいきのみを食べた！\nパーティ全員のHPが25回復した！');
+}
+
+/**
+ * ============================================================================
+ * 7. フィールド探索・会話・イベント処理
+ * ============================================================================
+ */
+function startNewGame() {
+  state = createInitialState();
+  scene = 'FIELD';
+  audio.seConfirm();
+  audio.playBGM('field');
+  updateHUD();
+  renderFieldCommands();
+  setMessage('タートル坊やの 冒険が はじまった！\n森の仲間たちに 話しかけてみよう！');
+}
+
+function showTitleScreen() {
+  scene = 'TITLE';
+  updateHUD();
+  const hasSave = !!localStorage.getItem(SAVE_KEY);
+  setMessage('タートル坊やと森の仲間たち 〜ゆうきのTフラッグ〜\nコマンドを選んでね！');
+  setCommands([
+    { label: 'はじめから ぼうけん', action: () => startNewGame() },
+    { label: 'つづきから (ロード)', disabled: !hasSave, action: () => loadGame() },
+    { label: 'ふっかつのじゅもん', action: () => openSpellModal() }
+  ], 2);
+}
+
+function startDialog(lines, callback = null) {
+  scene = 'DIALOG';
+  dialogQueue = [...lines];
+  dialogCallback = callback;
+  advanceDialog();
+}
+
+function advanceDialog() {
+  if (dialogQueue.length === 0) {
+    scene = 'FIELD';
+    renderFieldCommands();
+    if (dialogCallback) {
+      const cb = dialogCallback;
+      dialogCallback = null;
+      cb();
+    }
+    return;
+  }
+  const line = dialogQueue.shift();
+  setMessage(line);
+  setCommands([
+    { label: dialogQueue.length > 0 ? 'つぎへ ▼' : 'とじる ■', action: () => { audio.seConfirm(); advanceDialog(); } }
+  ], 2);
+}
+
+function movePlayer(dx, dy) {
+  if (scene !== 'FIELD') return;
+  const nx = state.x + dx;
+  const ny = state.y + dy;
+  if (nx < 0 || nx >= MAP_COLS || ny < 0 || ny >= MAP_ROWS) return;
+
+  // 障害物エンティティ確認
+  const ent = FIELD_ENTITIES.find(e => e.x === nx && e.y === ny);
+  if (ent) {
+    if (ent.type === 'boss' && !state.bossDefeated) {
+      triggerEntity(ent);
+      return;
+    }
+    if (ent.type === 'npc' || ent.type === 'chest' || ent.type === 'flag') {
+      triggerEntity(ent);
+      return;
+    }
+  }
+
+  // 地形タイル確認 (1:木, 5:岩山 は通行不可)
+  const tile = WORLD_MAP[ny][nx];
+  if (tile === 1 || tile === 5) {
+    audio.seCancel();
+    return;
+  }
+
+  state.x = nx;
+  state.y = ny;
+
+  // 回復の泉チェック
+  if (tile === 4) {
+    audio.seHeal();
+    state.party.forEach(m => {
+      m.hp = m.maxHp;
+      m.mp = m.maxMp;
+    });
+    updateHUD();
+    setMessage('✨ せいなる泉の水を飲んだ！\nみんなの HP と MP が ぜんかいふくした！');
+    return;
+  }
+
+  // 花畑(2)または森の奥(y>=14)でランダムエンカウント
+  const encRate = (tile === 2) ? 0.22 : 0.06;
+  if (Math.random() < encRate) {
+    const baseMonster = MONSTERS[Math.floor(Math.random() * MONSTERS.length)];
+    // レベルに応じて少しだけ強化
+    const scale = 1 + (state.lv - 1) * 0.15;
+    const enemy = {
+      ...baseMonster,
+      hp: Math.round(baseMonster.hp * scale),
+      maxHp: Math.round(baseMonster.hp * scale),
+      atk: Math.round(baseMonster.atk * scale),
+      def: Math.round(baseMonster.def * scale)
+    };
+    startBattle(enemy);
+  } else {
+    setMessage(`森を探索中… (座標: ${state.x}, ${state.y})`);
+  }
+}
+
+function interactFrontOrAdjacent() {
+  if (scene !== 'FIELD') return;
+  const dirs = [[0,0],[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx, dy] of dirs) {
+    const ent = FIELD_ENTITIES.find(e => e.x === state.x + dx && e.y === state.y + dy);
+    if (ent) {
+      if (ent.type === 'boss' && state.bossDefeated) continue;
+      triggerEntity(ent);
+      return;
+    }
+  }
+  setMessage('まわりには 特に何もないようだ。');
+}
+
+function triggerEntity(ent) {
+  audio.seConfirm();
+  if (ent.type === 'npc') {
+    const already = state.party.some(m => m.id === ent.memberId);
+    if (!already) {
+      const newMember = makeMemberInstance(ent.memberId, state.lv);
+      state.party.push(newMember);
+      audio.seLevelUp();
+      updateHUD();
+      startDialog([
+        ent.talkBefore,
+        `🎉 ${newMember.name} が なかまに くわわった！`
+      ]);
+    } else {
+      startDialog([ent.talkAfter]);
+    }
+  } else if (ent.type === 'chest') {
+    if (state.openedChests.includes(ent.id)) {
+      startDialog(['宝箱は 空っぽだ。']);
+    } else {
+      state.openedChests.push(ent.id);
+      audio.seHeal();
+      if (ent.item === 'berry') state.items.berry += 2;
+      if (ent.item === 'honey') state.items.honey += 2;
+      if (ent.item === 'flag_badge') state.atkBonus += 4;
+      updateHUD();
+      startDialog([ent.msg]);
+    }
+  } else if (ent.type === 'boss') {
+    if (!state.bossDefeated) {
+      startDialog([ent.msg], () => {
+        startBattle({ ...BOSS_MONSTER, maxHp: BOSS_MONSTER.hp });
+      });
+    }
+  } else if (ent.type === 'flag') {
+    if (!state.bossDefeated) {
+      startDialog(['カラス大王が 邪魔をして近づけない！']);
+    } else {
+      state.gameCleared = true;
+      audio.playBGM('victory');
+      startDialog([
+        ent.msg,
+        '【祝・ゲームクリア！】\nタートル坊やと森の仲間たちの大勝利！\n引き続き森の探索も楽しめます。'
+      ], () => {
+        audio.playBGM('field');
+      });
+    }
+  }
+}
+
+/**
+ * ============================================================================
+ * 8. コマンド選択式ターン制バトルシステム
+ * ============================================================================
+ */
+function startBattle(enemy) {
+  scene = 'BATTLE';
+  audio.seEncounter();
+  audio.playBGM('battle');
+  triggerShake();
+
+  battle = {
+    enemy: enemy,
+    turnIndex: 0, // 現在コマンド選択中のパーティメンバー添字
+    actions: [],   // 各メンバーの選択行動
+    enemyFlash: 0,
+    busy: false
+  };
+
+  setMessage(`⚠️ ${enemy.name} が あらわれた！`);
+  promptNextMemberCommand();
+}
+
+function promptNextMemberCommand() {
+  if (!battle) return;
+  // 生存している次のメンバーを探す
+  while (battle.turnIndex < state.party.length && state.party[battle.turnIndex].hp <= 0) {
+    battle.turnIndex++;
+  }
+
+  if (battle.turnIndex >= state.party.length) {
+    executeBattleRound();
+    return;
+  }
+
+  const actor = state.party[battle.turnIndex];
+  const skill = PARTY_MASTER[actor.id].skill;
+
+  setMessage(`${actor.name} は どうする？ (HP:${actor.hp} MP:${actor.mp})`);
+  setCommands([
+    {
+      label: 'たたかう',
+      action: () => {
+        battle.actions.push({ type: 'attack', actor });
+        battle.turnIndex++;
+        promptNextMemberCommand();
+      }
+    },
+    {
+      label: `${skill.name} (MP${skill.cost})`,
+      disabled: actor.mp < skill.cost,
+      action: () => {
+        battle.actions.push({ type: 'skill', actor, skill });
+        battle.turnIndex++;
+        promptNextMemberCommand();
+      }
+    },
+    {
+      label: `きのみ (${state.items.berry})`,
+      disabled: state.items.berry <= 0,
+      action: () => {
+        battle.actions.push({ type: 'item_berry', actor });
+        battle.turnIndex++;
+        promptNextMemberCommand();
+      }
+    },
+    {
+      label: 'にげる',
+      disabled: !!battle.enemy.isBoss,
+      action: () => {
+        attemptRun();
+      }
+    }
+  ], 2);
+}
+
+function attemptRun() {
+  if (Math.random() < 0.65) {
+    audio.seConfirm();
+    setMessage('タートル坊やたちは うまく 逃げ切った！');
+    setCommands([{ label: 'もどる ▼', action: () => endBattle(false) }], 2);
+  } else {
+    audio.seCancel();
+    setMessage('しかし 回り込まれてしまった！');
+    battle.actions = [];
+    battle.turnIndex = state.party.length;
+    setTimeout(() => executeBattleRound(), 700);
+  }
+}
+
+async function executeBattleRound() {
+  if (!battle) return;
+  battle.busy = true;
+  setCommands([]);
+
+  // 1. 味方パーティの行動を順番に実行
+  for (const act of battle.actions) {
+    if (!battle || battle.enemy.hp <= 0) break;
+    if (act.actor.hp <= 0) continue;
+
+    if (act.type === 'attack') {
+      const rawAtk = act.actor.atk + state.atkBonus;
+      const dmg = Math.max(1, Math.round(rawAtk - battle.enemy.def * 0.5 + (Math.random() * 4 - 1)));
+      battle.enemy.hp = Math.max(0, battle.enemy.hp - dmg);
+      battle.enemyFlash = 10;
+      audio.seAttack();
+      triggerShake();
+      setMessage(`${act.actor.name} の こうげき！\n${battle.enemy.name} に ${dmg} のダメージ！`);
+      await sleep(750);
+    } else if (act.type === 'skill') {
+      act.actor.mp -= act.skill.cost;
+      updateHUD();
+      if (act.skill.type === 'heal_all') {
+        audio.seHeal();
+        state.party.forEach(m => {
+          if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + act.skill.power);
+        });
+        updateHUD();
+        setMessage(`${act.actor.name} の ${act.skill.name}！\nなかま全員の HP が 回復した！`);
+        await sleep(800);
+      } else {
+        const rawAtk = act.actor.atk + state.atkBonus;
+        const mult = act.skill.power;
+        const defFactor = act.skill.type === 'magic' ? 0.1 : 0.4;
+        const dmg = Math.max(2, Math.round(rawAtk * mult - battle.enemy.def * defFactor));
+        battle.enemy.hp = Math.max(0, battle.enemy.hp - dmg);
+        battle.enemyFlash = 12;
+        audio.seAttack();
+        triggerShake();
+        setMessage(`${act.actor.name} の ${act.skill.name}！！\n${battle.enemy.name} に ${dmg} の大ダメージ！`);
+        await sleep(800);
+      }
+    } else if (act.type === 'item_berry') {
+      if (state.items.berry > 0) {
+        state.items.berry--;
+        audio.seHeal();
+        state.party.forEach(m => {
+          if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + 25);
+        });
+        updateHUD();
+        setMessage(`${act.actor.name} は きのみを分けた！\nみんなの HP が 25 回復した！`);
+        await sleep(750);
+      }
+    }
+  }
+
+  // 敵撃破判定
+  if (battle && battle.enemy.hp <= 0) {
+    handleBattleWin();
+    return;
+  }
+
+  // 2. 敵の反撃ターン
+  const aliveMembers = state.party.filter(m => m.hp > 0);
+  if (aliveMembers.length > 0 && battle) {
+    const target = aliveMembers[Math.floor(Math.random() * aliveMembers.length)];
+    const edmg = Math.max(1, Math.round(battle.enemy.atk - target.def * 0.5 + (Math.random() * 3 - 1)));
+    target.hp = Math.max(0, target.hp - edmg);
+    audio.seDamage();
+    triggerShake();
+    updateHUD();
+    setMessage(`${battle.enemy.name} の こうげき！\n${target.name} は ${edmg} のダメージを受けた！`);
+    await sleep(850);
+  }
+
+  // 全滅判定
+  if (state.party.every(m => m.hp <= 0)) {
+    handleBattleLose();
+    return;
+  }
+
+  // 次のターンへ
+  if (battle) {
+    battle.turnIndex = 0;
+    battle.actions = [];
+    battle.busy = false;
+    promptNextMemberCommand();
+  }
+}
+
+function handleBattleWin() {
+  const expGain = battle.enemy.exp;
+  const wasBoss = !!battle.enemy.isBoss;
+  if (wasBoss) state.bossDefeated = true;
+
+  audio.playBGM('victory');
+  state.exp += expGain;
+
+  let lvMsg = '';
+  while (state.exp >= state.nextExp) {
+    state.lv++;
+    state.nextExp = Math.round(state.nextExp * 1.6);
+    state.party.forEach(m => {
+      m.maxHp += 6;
+      m.maxMp += 3;
+      m.atk += 2;
+      m.def += 2;
+      m.hp = m.maxHp;
+      m.mp = m.maxMp;
+    });
+    lvMsg = `\n🎉 レベルが ${state.lv} に上がった！全回復した！`;
+    audio.seLevelUp();
+  }
+  updateHUD();
+
+  setMessage(`${battle.enemy.name} を やっつけた！\n${expGain} の けいけんち を獲得！${lvMsg}`);
+  setCommands([
+    { label: 'フィールドへ ▼', action: () => endBattle(true) }
+  ], 2);
+}
+
+function handleBattleLose() {
+  audio.seCancel();
+  setMessage('タートル坊やたちは 力尽きてしまった…\n回復の泉まで 運ばれた！');
+  setCommands([
+    {
+      label: '泉で目を覚ます ▼',
+      action: () => {
+        state.x = 5;
+        state.y = 6;
+        state.party.forEach(m => { m.hp = m.maxHp; m.mp = m.maxMp; });
+        updateHUD();
+        endBattle(false);
+      }
+    }
+  ], 2);
+}
+
+function endBattle() {
+  battle = null;
+  scene = 'FIELD';
+  audio.playBGM('field');
+  renderFieldCommands();
+  if (state.bossDefeated && !state.gameCleared) {
+    setMessage('カラス大王を倒した！\nすぐ北にある『ゆうきのTフラッグ』を調べよう！');
+  } else {
+    setMessage('森の冒険を続けよう！');
+  }
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function triggerShake() {
+  const wrap = document.getElementById('screen-wrapper');
+  wrap.classList.remove('shake');
+  void wrap.offsetWidth;
+  wrap.classList.add('shake');
+}
+
+/**
+ * ============================================================================
+ * 9. 入力ハンドリング（キーボード＆バーチャルパッド）
+ * ============================================================================
+ */
+function handleDir(dir) {
+  audio.init();
+  if (scene === 'FIELD') {
+    if (dir === 'UP') movePlayer(0, -1);
+    if (dir === 'DOWN') movePlayer(0, 1);
+    if (dir === 'LEFT') movePlayer(-1, 0);
+    if (dir === 'RIGHT') movePlayer(1, 0);
+  }
+}
+
+function handleConfirm() {
+  audio.init();
+  if (scene === 'TITLE') {
+    startNewGame();
+  } else if (scene === 'FIELD') {
+    interactFrontOrAdjacent();
+  } else if (scene === 'DIALOG') {
+    audio.seConfirm();
+    advanceDialog();
+  }
+}
+
+function handleCancel() {
+  audio.init();
+  if (document.querySelector('.modal-overlay.open')) {
+    closeModals();
+  } else if (scene === 'FIELD') {
+    openStatusModal();
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (document.querySelector('.modal-overlay.open')) {
+    if (e.key === 'Escape') closeModals();
+    return;
+  }
+  if (['ArrowUp', 'w', 'W'].includes(e.key)) { e.preventDefault(); handleDir('UP'); }
+  if (['ArrowDown', 's', 'S'].includes(e.key)) { e.preventDefault(); handleDir('DOWN'); }
+  if (['ArrowLeft', 'a', 'A'].includes(e.key)) { e.preventDefault(); handleDir('LEFT'); }
+  if (['ArrowRight', 'd', 'D'].includes(e.key)) { e.preventDefault(); handleDir('RIGHT'); }
+  if (['Enter', ' ', 'z', 'Z'].includes(e.key)) { e.preventDefault(); handleConfirm(); }
+  if (['Escape', 'x', 'X'].includes(e.key)) { e.preventDefault(); handleCancel(); }
+});
+
+/**
+ * ============================================================================
+ * 10. Canvas メイン描画ループ（タイトル・フィールド・バトル）
+ * ============================================================================
+ */
+function renderTitle() {
+  // 空と草原のレトロ背景
+  ctx.fillStyle = '#38ada9';
+  ctx.fillRect(0, 0, 320, 150);
+  ctx.fillStyle = '#78e08f';
+  ctx.fillRect(0, 150, 320, 90);
+
+  // 装飾の花と木
+  for (let i = 0; i < 10; i++) {
+    drawSprite(ctx, 'flower', i * 32, 160, 2);
+  }
+  drawSprite(ctx, 'tree', 12, 118, 2);
+  drawSprite(ctx, 'tree', 276, 118, 2);
+
+  // 中央にタートル坊や・Tフラッグ・仲間たちを並べる
+  const bob = Math.sin(animTick * 0.08) * 2;
+  drawSprite(ctx, 'flag', 164, 96 + bob, 3);
+  drawSprite(ctx, 'turtle', 128, 112 + bob, 3);
+  drawSprite(ctx, 'rabbit', 84, 124 - bob, 2);
+  drawSprite(ctx, 'bear', 208, 120 - bob, 2);
+  drawSprite(ctx, 'owl', 52, 82 + bob, 2);
+
+  // タイトルロゴウィンドウ
+  ctx.fillStyle = 'rgba(11, 16, 27, 0.88)';
+  ctx.fillRect(24, 16, 272, 54);
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(24, 16, 272, 54);
+
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 15px "DotGothic16", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('タートル坊やと森の仲間たち', 160, 39);
+
+  ctx.fillStyle = '#ff6b81';
+  ctx.font = 'bold 12px "DotGothic16", monospace';
+  ctx.fillText('〜 ゆうきの T フラッグ 〜', 160, 58);
+}
+
+function renderField() {
+  // カメラ位置（プレイヤー中心）
+  const camX = Math.max(0, Math.min(MAP_COLS - VIEW_COLS, state.x - Math.floor(VIEW_COLS / 2)));
+  const camY = Math.max(0, Math.min(MAP_ROWS - VIEW_ROWS, state.y - Math.floor(VIEW_ROWS / 2)));
+
+  for (let r = 0; r < VIEW_ROWS; r++) {
+    for (let c = 0; c < VIEW_COLS; c++) {
+      const mx = camX + c;
+      const my = camY + r;
+      const tile = WORLD_MAP[my][mx];
+      const px = c * TILE_SIZE;
+      const py = r * TILE_SIZE;
+
+      // ベース地面色
+      ctx.fillStyle = (tile === 3) ? '#eccc68' : (tile === 5 ? '#57606f' : '#26de81');
+      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+      // 小道のドット模様
+      if (tile === 3) {
+        ctx.fillStyle = '#d1a84b';
+        ctx.fillRect(px + 4, py + 4, 2, 2);
+        ctx.fillRect(px + 11, py + 10, 2, 2);
+      }
+
+      if (tile === 1) drawSprite(ctx, 'tree', px, py, 1);
+      if (tile === 2) drawSprite(ctx, 'flower', px, py, 1);
+      if (tile === 4) drawSprite(ctx, 'fountain', px, py, 1);
+      if (tile === 5) {
+        ctx.fillStyle = '#2f3542';
+        ctx.fillRect(px + 2, py + 2, 12, 12);
+      }
+    }
+  }
+
+  // フィールドエンティティ描画
+  FIELD_ENTITIES.forEach(ent => {
+    if (ent.type === 'boss' && state.bossDefeated) return;
+    if (ent.x >= camX && ent.x < camX + VIEW_COLS && ent.y >= camY && ent.y < camY + VIEW_ROWS) {
+      const px = (ent.x - camX) * TILE_SIZE;
+      const py = (ent.y - camY) * TILE_SIZE;
+      if (ent.type === 'chest') {
+        const opened = state.openedChests.includes(ent.id);
+        drawSprite(ctx, opened ? 'chest_open' : 'chest_closed', px, py, 1);
+      } else {
+        drawSprite(ctx, ent.sprite, px, py, 1);
+      }
+    }
+  });
+
+  // プレイヤー（タートル坊や）描画
+  const playerPx = (state.x - camX) * TILE_SIZE;
+  const playerPy = (state.y - camY) * TILE_SIZE;
+  drawSprite(ctx, 'turtle', playerPx, playerPy, 1);
+
+  // ミニ座標・クリアバッジ
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(4, 4, 112, 16);
+  ctx.fillStyle = '#fff';
+  ctx.font = '10px "DotGothic16", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`LV:${state.lv}  仲間:${state.party.length}/4人`, 8, 15);
+}
+
+function renderBattle() {
+  if (!battle) return;
+  // レトロRPG風バトル背景（森の夜空と草原）
+  ctx.fillStyle = '#1e272e';
+  ctx.fillRect(0, 0, 320, 140);
+  ctx.fillStyle = '#218c74';
+  ctx.fillRect(0, 140, 320, 100);
+
+  // 背景の木々シルエット
+  for (let i = 0; i < 6; i++) {
+    drawSprite(ctx, 'tree', i * 58 - 8, 108, 2);
+  }
+
+  // 敵モンスター表示エリア
+  const enemyScale = battle.enemy.isBoss ? 5 : 4;
+  const enemySize = 16 * enemyScale;
+  const ex = Math.floor(160 - enemySize / 2);
+  const ey = battle.enemy.isBoss ? 36 : 52 + Math.sin(animTick * 0.1) * 3;
+
+  const flash = battle.enemyFlash > 0 && (battle.enemyFlash % 2 === 0);
+  if (battle.enemyFlash > 0) battle.enemyFlash--;
+
+  drawSprite(ctx, battle.enemy.sprite, ex, ey, enemyScale, flash);
+
+  // 敵の名前＆HPバー
+  ctx.fillStyle = 'rgba(11, 16, 27, 0.85)';
+  ctx.fillRect(70, 8, 180, 26);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(70, 8, 180, 26);
+
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 11px "DotGothic16", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${battle.enemy.name}  HP: ${battle.enemy.hp}/${battle.enemy.maxHp}`, 160, 21);
+
+  const ePct = Math.max(0, battle.enemy.hp / battle.enemy.maxHp);
+  ctx.fillStyle = '#2f3542';
+  ctx.fillRect(82, 25, 156, 4);
+  ctx.fillStyle = '#ff4757';
+  ctx.fillRect(82, 25, 156 * ePct, 4);
+
+  // 手前にパーティメンバーの後ろ姿（ドットアイコン）を並べる
+  state.party.forEach((m, idx) => {
+    if (m.hp <= 0) return;
+    const mx = 44 + idx * 64;
+    const my = 178 + (battle.turnIndex === idx && !battle.busy ? -6 : 0);
+    drawSprite(ctx, m.sprite, mx, my, 2);
+  });
+}
+
+function gameLoop() {
+  animTick++;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (scene === 'TITLE') {
+    renderTitle();
+  } else if (scene === 'FIELD' || scene === 'DIALOG') {
+    renderField();
+  } else if (scene === 'BATTLE') {
+    renderBattle();
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+// 初期化
+window.onload = () => {
+  showTitleScreen();
+  gameLoop();
+};
+</script>
+</body>
+</html>
