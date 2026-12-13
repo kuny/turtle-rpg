@@ -1108,14 +1108,11 @@ const PARTY_MASTER = {
 // フィールド上のイベントオブジェクト（仲間NPC・宝箱・ボス・旗）
 const FIELD_ENTITIES = [
   { id: 'npc_rabbit', type: 'npc', memberId: 'rabbit', x: 7, y: 4, sprite: 'rabbit',
-    talkBefore: 'ウサギ「ピョン！タートル坊や！\nぼくも一緒に『Tフラッグ』を掲げて戦うよ！」',
-    talkAfter: 'ウサギ「みんなが傷ついたら、ぼくの『いやしのダンス』にまかせてね！」' },
+    talkBefore: 'ウサギ「ピョン！タートル坊や！\nぼくも一緒に『Tフラッグ』を掲げて戦うよ！」' },
   { id: 'npc_bear', type: 'npc', memberId: 'bear', x: 19, y: 10, sprite: 'bear',
-    talkBefore: 'クマさん「ガオーッ！森の平和を守るため、オイラの怪力を使ってくれ！」',
-    talkAfter: 'クマさん「いつでも『くまさんパンチ』で吹き飛ばしてやるぜ！」' },
+    talkBefore: 'クマさん「ガオーッ！森の平和を守るため、オイラの怪力を使ってくれ！」' },
   { id: 'npc_owl', type: 'npc', memberId: 'owl', x: 6, y: 18, sprite: 'owl',
-    talkBefore: 'フクロウ「ホーホッホ。北の山頂にカラス大王がいるぞ。わしの知恵を貸そう！」',
-    talkAfter: 'フクロウ「北の山頂へ向かうのじゃ。回復の泉でしっかり休むんじゃぞ。」' },
+    talkBefore: 'フクロウ「ホーホッホ。北の山頂にカラス大王がいるぞ。わしの知恵を貸そう！」' },
   { id: 'chest_1', type: 'chest', x: 2, y: 2, item: 'berry', itemName: 'もりのおいしいきのみ',
     msg: '宝箱を開けた！『もりのおいしいきのみ』を見つけた！' },
   { id: 'chest_2', type: 'chest', x: 25, y: 3, item: 'honey', itemName: 'とくせいハチミツ',
@@ -1144,6 +1141,8 @@ const BOSS_MONSTER = {
  * ============================================================================
  */
 let state = createInitialState();
+// タートル坊やが直前に通ったマスを、新しい順に保持する。
+let partyTrail = [];
 
 function createInitialState() {
   return {
@@ -1223,6 +1222,7 @@ function loadGame() {
       return false;
     }
     state = JSON.parse(raw);
+    partyTrail = [];
     scene = 'FIELD';
     dialogQueue = [];
     battle = null;
@@ -1240,6 +1240,7 @@ function loadGame() {
 
 function resetConfirm() {
   state = createInitialState();
+  partyTrail = [];
   scene = 'FIELD';
   dialogQueue = [];
   battle = null;
@@ -1290,6 +1291,7 @@ function importSpell() {
       throw new Error('Invalid');
     }
     state = loaded;
+    partyTrail = [];
     scene = 'FIELD';
     dialogQueue = [];
     battle = null;
@@ -1433,6 +1435,7 @@ function useFieldBerry() {
  */
 function startNewGame() {
   state = createInitialState();
+  partyTrail = [];
   scene = 'FIELD';
   audio.seConfirm();
   audio.playBGM('field');
@@ -1478,6 +1481,13 @@ function advanceDialog() {
   ], 2);
 }
 
+function isFieldEntityVisible(ent) {
+  if (ent.type === 'npc') {
+    return !state.party.some(member => member.id === ent.memberId);
+  }
+  return ent.type !== 'boss' || !state.bossDefeated;
+}
+
 function movePlayer(dx, dy) {
   if (scene !== 'FIELD') return;
   const nx = state.x + dx;
@@ -1485,16 +1495,10 @@ function movePlayer(dx, dy) {
   if (nx < 0 || nx >= MAP_COLS || ny < 0 || ny >= MAP_ROWS) return;
 
   // 障害物エンティティ確認
-  const ent = FIELD_ENTITIES.find(e => e.x === nx && e.y === ny);
+  const ent = FIELD_ENTITIES.find(e => e.x === nx && e.y === ny && isFieldEntityVisible(e));
   if (ent) {
-    if (ent.type === 'boss' && !state.bossDefeated) {
-      triggerEntity(ent);
-      return;
-    }
-    if (ent.type === 'npc' || ent.type === 'chest' || ent.type === 'flag') {
-      triggerEntity(ent);
-      return;
-    }
+    triggerEntity(ent);
+    return;
   }
 
   // 地形タイル確認 (1:木, 5:岩山 は通行不可)
@@ -1504,6 +1508,8 @@ function movePlayer(dx, dy) {
     return;
   }
 
+  partyTrail.unshift({ x: state.x, y: state.y });
+  if (partyTrail.length > 3) partyTrail.pop();
   state.x = nx;
   state.y = ny;
 
@@ -1542,9 +1548,8 @@ function interactFrontOrAdjacent() {
   if (scene !== 'FIELD') return;
   const dirs = [[0,0],[0,-1],[0,1],[-1,0],[1,0]];
   for (const [dx, dy] of dirs) {
-    const ent = FIELD_ENTITIES.find(e => e.x === state.x + dx && e.y === state.y + dy);
+    const ent = FIELD_ENTITIES.find(e => e.x === state.x + dx && e.y === state.y + dy && isFieldEntityVisible(e));
     if (ent) {
-      if (ent.type === 'boss' && state.bossDefeated) continue;
       triggerEntity(ent);
       return;
     }
@@ -1555,19 +1560,14 @@ function interactFrontOrAdjacent() {
 function triggerEntity(ent) {
   audio.seConfirm();
   if (ent.type === 'npc') {
-    const already = state.party.some(m => m.id === ent.memberId);
-    if (!already) {
-      const newMember = makeMemberInstance(ent.memberId, state.lv);
-      state.party.push(newMember);
-      audio.seLevelUp();
-      updateHUD();
-      startDialog([
-        ent.talkBefore,
-        `🎉 ${newMember.name} が なかまに くわわった！`
-      ]);
-    } else {
-      startDialog([ent.talkAfter]);
-    }
+    const newMember = makeMemberInstance(ent.memberId, state.lv);
+    state.party.push(newMember);
+    audio.seLevelUp();
+    updateHUD();
+    startDialog([
+      ent.talkBefore,
+      `🎉 ${newMember.name} が なかまに くわわった！`
+    ]);
   } else if (ent.type === 'chest') {
     if (state.openedChests.includes(ent.id)) {
       startDialog(['宝箱は 空っぽだ。']);
@@ -1822,6 +1822,7 @@ function handleBattleLose() {
       action: () => {
         state.x = 5;
         state.y = 6;
+        partyTrail = [];
         state.party.forEach(m => { m.hp = m.maxHp; m.mp = m.maxMp; });
         updateHUD();
         endBattle(false);
@@ -2073,7 +2074,7 @@ function renderField() {
 
   // フィールドエンティティ描画
   FIELD_ENTITIES.forEach(ent => {
-    if (ent.type === 'boss' && state.bossDefeated) return;
+    if (!isFieldEntityVisible(ent)) return;
     if (ent.x >= camX && ent.x < camX + VIEW_COLS && ent.y >= camY && ent.y < camY + VIEW_ROWS) {
       const px = (ent.x - camX) * TILE_SIZE;
       const py = (ent.y - camY) * TILE_SIZE;
@@ -2085,6 +2086,12 @@ function renderField() {
       }
     }
   });
+
+  // 隊列の最後尾から描画する。
+  for (let i = Math.min(state.party.length - 1, partyTrail.length); i > 0; i--) {
+    const { x, y } = partyTrail[i - 1];
+    drawSprite(ctx, state.party[i].sprite, (x - camX) * TILE_SIZE, (y - camY) * TILE_SIZE);
+  }
 
   // プレイヤー（タートル坊や）描画
   const playerPx = (state.x - camX) * TILE_SIZE;
