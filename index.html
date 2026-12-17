@@ -818,6 +818,63 @@ const SPRITES = {
     "...K..KKK..K....",
     "................"
   ],
+  // おこりキノコ（敵）
+  mushroom: [
+    "................",
+    ".....KKKKKK.....",
+    "....KRRWWRRK....",
+    "...KRRRWWRRRK...",
+    "..KWWRRRRRWWRK..",
+    ".KRWWRRRRRWWRRK.",
+    ".KRRRRRRRRRRrrK.",
+    "KrrrrrrrrrrrrrrK",
+    ".KKKKKKKKKKKKKK.",
+    "....KTTTTTTK....",
+    "....KTKTTKTK....",
+    "...KPTTTTTTPK...",
+    "...KTTTKKTTtK...",
+    "...KttTTTTttK...",
+    "...KKKKKKKKKK...",
+    "................"
+  ],
+  // よなきコウモリ（敵）
+  bat: [
+    "................",
+    ".KK..........KK.",
+    "KmmK.K....K.KmmK",
+    "KMMmKKK..KKKmMMK",
+    "KMMMmmKKKKmmMMMK",
+    "KMMMMmMMMMmMMMMK",
+    "KmMMMKWMMWKMMMmK",
+    ".KmMMKKMMKKMMmK.",
+    "..KmmMRKKRMMmK..",
+    "...KKMMWWMMKK...",
+    ".....KmmmmK.....",
+    "......KKKK......",
+    "................",
+    "................",
+    "................",
+    "................"
+  ],
+  // いわがに（敵）
+  rock_crab: [
+    "................",
+    "................",
+    ".....KKKKK......",
+    "....KDDdddK.....",
+    "...KDdDDdddK....",
+    "..KDDdddddddK...",
+    ".KDKddddddddK...",
+    ".KKDDdddddddKK..",
+    "..KWWddddWWdK...",
+    ".KKWKddddWKdKK..",
+    "KrrKKddddddKKrrK",
+    "KrK..KKKKKK..KrK",
+    ".K..KrK..KrK..K.",
+    "...KrK....KrK...",
+    "...KK......KK...",
+    "................"
+  ],
   // ボス：カラス大王
   boss_crow: [
     "...K...K...K....",
@@ -1075,7 +1132,10 @@ const FIELD_ENTITIES = [
 // モンスターデータ
 const MONSTERS = [
   { id: 'crow', name: 'いたずらカラス', sprite: 'crow', hp: 22, atk: 8, def: 3, exp: 12 },
-  { id: 'ghost', name: 'モヤモヤおばけ', sprite: 'ghost', hp: 28, atk: 10, def: 4, exp: 16 }
+  { id: 'ghost', name: 'モヤモヤおばけ', sprite: 'ghost', hp: 28, atk: 10, def: 4, exp: 16 },
+  { id: 'mushroom', name: 'おこりキノコ', sprite: 'mushroom', hp: 30, atk: 7, def: 3, exp: 14 },
+  { id: 'bat', name: 'よなきコウモリ', sprite: 'bat', hp: 19, atk: 11, def: 2, exp: 14 },
+  { id: 'rock_crab', name: 'いわがに', sprite: 'rock_crab', hp: 24, atk: 8, def: 7, exp: 15 }
 ];
 
 const BOSS_MONSTER = {
@@ -1471,17 +1531,7 @@ function movePlayer(dx, dy) {
   // 花畑(2)または森の奥(y>=14)でランダムエンカウント
   const encRate = (tile === 2) ? 0.22 : 0.06;
   if (Math.random() < encRate) {
-    const baseMonster = MONSTERS[Math.floor(Math.random() * MONSTERS.length)];
-    // レベルに応じて少しだけ強化
-    const scale = 1 + (state.lv - 1) * 0.15;
-    const enemy = {
-      ...baseMonster,
-      hp: Math.round(baseMonster.hp * scale),
-      maxHp: Math.round(baseMonster.hp * scale),
-      atk: Math.round(baseMonster.atk * scale),
-      def: Math.round(baseMonster.def * scale)
-    };
-    startBattle(enemy);
+    startBattle(MONSTERS[Math.floor(Math.random() * MONSTERS.length)]);
   } else {
     setMessage('');
   }
@@ -1526,7 +1576,7 @@ function triggerEntity(ent) {
   } else if (ent.type === 'boss') {
     if (!state.bossDefeated) {
       startDialog([ent.msg], () => {
-        startBattle({ ...BOSS_MONSTER, maxHp: BOSS_MONSTER.hp });
+        startBattle(BOSS_MONSTER);
       });
     }
   } else if (ent.type === 'flag') {
@@ -1543,7 +1593,20 @@ function triggerEntity(ent) {
  * 8. コマンド選択式ターン制バトルシステム
  * ============================================================================
  */
-function startBattle(enemy) {
+function startBattle(baseMonster) {
+  const levelsGained = state.lv - 1;
+  // 基礎能力が高いボスは、通常敵よりゆるやかに強くなる。
+  const statScale = 1 + levelsGained * (baseMonster.isBoss ? 0.08 : 0.15);
+  const maxHp = Math.round(baseMonster.hp * statScale);
+  const enemy = {
+    ...baseMonster,
+    hp: maxHp,
+    maxHp,
+    atk: Math.round(baseMonster.atk * statScale),
+    def: Math.round(baseMonster.def * statScale),
+    exp: Math.round(baseMonster.exp * (1 + levelsGained * 0.25))
+  };
+
   scene = 'BATTLE';
   audio.seEncounter();
   audio.playBGM('battle');
